@@ -11,30 +11,34 @@ obsgrid = [["null" for i in range(h+1)] for j in range(w+1)]
 gridhealth=[[0 for i in range(h+1)] for j in range(w+1)]
 dropgrid = [[0 for i in range(h+1)] for j in range((w+1))]
 craftgrid = [[0 for i in range (3)] for j in range(3)]
+croplist=[]
 location=[100,100]
 ui="Home"
 uichange=False
 hand =[0,0]
-
 
 obsdict={
     "Tree":{"health":12,
             "tool":"axe",
             "toughness":0,
             "drops":("sapling","log"),
-            "colour":(130,75,0)
+            "colour":(130,75,0),
+            "transparent":False
             },
     "Rock":{"health":20,   
             "tool":"pickaxe",
             "toughness":1,
             "drops":(0,"stone"),
-            "colour":(175,175,175)
+            "colour":(175,175,175),
+            "transparent":False
             },
     "Water":{"health":1,   
             "tool":"bucket",
             "toughness":0,
             "drops":(0,"bucket of water"),
-            "colour":(10,10,180)
+            "colour":(10,10,180),
+            "transparent":True,
+            "slow":True
             },
 }
 
@@ -84,7 +88,9 @@ itemdict={
             }
 }
 
-
+craftdict={
+    "axe":[['stone',0,0],['stone',0,0],['stone',0,0]]
+}
 
 
 def heights(ran, stdheight):
@@ -164,18 +170,19 @@ def obstructions(h,w,obsgrid):  # introduces obstacles, currently only trees
             for x in range(-1,2):
                 obsgrid[a+z][b+x]="Rock"
                 gridhealth[a+z][b+x]=obsdict["Rock"]['health']
-    
+    start=random.randint(40,100)
     for i in range(0,2):
-        start=random.randint(100,105)
+        location=start
         for q in range(0,w):
-            start+=random.randint(-3,3)
-            if start>h-2:
-                start=h-2
-            if start<1:
-                start=1
-            for v in range(-1,3):
-                obsgrid[q][start+v]="Water"
-                gridhealth[q][start+v]=obsdict["Water"]['health']
+            location+=random.randint(-1,1)
+            location+=random.randint(-1,1)
+            if location>h-2:
+                location=h-2
+            if location<1:
+                location=1
+            for v in range(-2,3):
+                obsgrid[q][location+v]="Water"
+                gridhealth[q][location+v]=obsdict["Water"]['health']
 
             
 
@@ -203,7 +210,7 @@ keydetection.append("=")
 
 class Player:
 
-    def __init__(self,vel,posx,posy,facing,inventory,health):
+    def __init__(self,vel,posx,posy,facing,inventory,health,hunger):
         self.vel=vel
         self.posx=posx
         self.posy=posy
@@ -213,6 +220,7 @@ class Player:
         self.image.fill((150,75,0))
         self.rect=self.image.get_rect()
         self.health=health
+        self.hunger=hunger
 
     def movement(self):
         keys=pygame.key.get_pressed()
@@ -220,18 +228,22 @@ class Player:
             self.facing = "up"
             if gridhealth[(self.posx)//3+1][(self.posy-1)//3]<=0 and gridhealth[(self.posx+2)//3+1][(self.posy-1)//3]<=0:
                 self.posy-=self.vel
+                person.hunger-=1
         if (keys[pygame.K_s] or keys[pygame.K_DOWN]):
             self.facing = "down"
             if gridhealth[(self.posx)//3+1][(self.posy)//3+1]<=0 and gridhealth[(self.posx+2)//3+1][(self.posy)//3+1]<=0:
                 self.posy+=self.vel
+                person.hunger-=1
         if (keys[pygame.K_a] or keys[pygame.K_LEFT]):
             self.facing = "left"
             if gridhealth[(self.posx+2)//3][(self.posy+2)//3]<=0 and gridhealth[(self.posx+2)//3][(self.posy)//3]<=0:
                 self.posx-=self.vel
+                person.hunger-=1
         if (keys[pygame.K_d] or keys[pygame.K_RIGHT]):
             self.facing = "right"
             if gridhealth[(self.posx)//3+2][(self.posy+2)//3]<=0 and gridhealth[(self.posx)//3+2][(self.posy)//3]<=0:
                 self.posx+=self.vel
+                person.hunger-=1
         
         if self.posx<0:
             self.posx=0
@@ -248,8 +260,8 @@ class Player:
                 checkposx=(self.posx+q)//3+1
                 checkposy=(self.posy+r)//3
                 if dropgrid[(checkposx)][(checkposy)]!=0:
-                    for i in range(0,12):   
-                        for j in range(0,3):
+                    for j in range(0,3):   
+                        for i in range(0,12):
                             if self.inventory[i][j] == 0:
                                 self.inventory[i][j]=dropgrid[checkposx][checkposy]
                                 dropgrid[checkposx][checkposy]=0
@@ -277,6 +289,7 @@ class Player:
         if currentobstaclelocation!=(-1,-1):
             if pygame.mouse.get_pressed()[0] and toolcheck(obsgrid[currentobstaclelocation[0]][currentobstaclelocation[1]]):
                 gridhealth[currentobstaclelocation[0]][currentobstaclelocation[1]]-=1
+                person.hunger-=1
                 if gridhealth[currentobstaclelocation[0]][currentobstaclelocation[1]]<=0:
                     gridhealth[currentobstaclelocation[0]][currentobstaclelocation[1]]=0
                     drops(currentobstaclelocation, obsgrid, obsdict,dropgrid)
@@ -286,8 +299,11 @@ class Player:
             if pygame.mouse.get_pressed()[0] and itemdict[inhand]["edible"]:
                 self.health+=5
                 self.inventory[hand[0]][hand[1]]=0
-                if self.health>=100:
+                if self.health>=100: 
                     self.health==100
+                if self.health<=0:
+                    self.health=0
+
                 if itemdict[inhand]["attribute"]==1:
                     person.vel+=1
                 inhand=self.inventory[hand[0]][hand[1]]
@@ -300,6 +316,10 @@ class Player:
                 placeholder=self.inventory[pos][0]
                 self.inventory[pos][0]=craftgrid[gridposx][gridposy]
                 craftgrid[gridposx][gridposy]=placeholder
+    
+    def place(place):
+        if itemdict[inhand]["placeable"]==True:
+            Grow.plant(obsgrid)
 
 class Button(pygame.sprite.Sprite):
     
@@ -321,12 +341,32 @@ class Button(pygame.sprite.Sprite):
 
 class Grow:
 
-    def __init__(self,lifespan,space,stage,condition,crop):
+    def __init__(self,lifespan,space,stage,condition,crop,posx,posy,left):
         self.lifespan=lifespan
         self.space=space
         self.stage=stage
         self.condition=condition
         self.crop=crop
+        self.posx=posx
+        self.posy=posy
+        self.left=left
+
+    def plant(self,obsgrid):
+        adjacent=False
+        for i in range(-2,3):
+            for j in range(-2,3):
+                if obsgrid[self.posx+i][self.posy+j]=="Water":
+                    adjacent=True
+        if self.space==True and adjacent==True:
+            obsgrid[self.posx][self.posy]==self.crop
+            croplist.append(self.crop)
+    
+    def growing(self):
+        for i in croplist:
+            croplist["left"]-=1
+
+
+
 # ₰ 
 
 
@@ -461,6 +501,19 @@ def loadgrid():
                 lineint=int(line)
                 dropgrid[(lineno)//181-642][lineno%181]=lineint
 
+def worldUI():
+    for i in range(0,12):
+        if hand[0]!=i or hand[1]!=0:    
+            pygame.draw.rect(screen,(150,150,150), pygame.Rect(420+i*90,10,90,90))
+        else:
+            pygame.draw.rect(screen,(200,200,200), pygame.Rect(420+i*90,10,90,90))
+        if person.inventory[i][0]in itemdict:
+            screen.blit(pygame.transform.scale((itemdict[person.inventory[i][0]]["sprite"]),(80,80)),(425+i*90,15,80,80))
+    
+    pygame.draw.rect(screen,(100,100,100),pygame.Rect(8,10,34,204))
+    pygame.draw.rect(screen,(100+person.health,0,0),pygame.Rect(10,12,30,person.health*2))
+    pygame.draw.rect(screen,(100,100,100),pygame.Rect(58,10,34,204))
+    pygame.draw.rect(screen,(140,80,40),pygame.Rect(60,12,30,person.hunger//50))
 
 
 run=True
@@ -501,7 +554,7 @@ while run:
                 obsgrid = [["null" for i in range(h+1)] for j in range(w+1)]
                 gridhealth=[[0 for i in range(h+1)] for j in range(w+1)]
                 grid = gen(h,w,ran,stdheight, grid)
-                person=Player(1, location[0],location[1],"right",[[0 for i in range (3)] for j in range(12)], 100)
+                person=Player(1, location[0],location[1],"right",[[0 for i in range (3)] for j in range(12)], 100, 10000)
                 
                 person.inventory[0][0]="axe"
                 person.inventory[1][0]="pickaxe"
@@ -520,8 +573,8 @@ while run:
 
         case "World":
             keys = pygame.key.get_pressed()
-            # if keys[pygame.K_k]:
-            #     s
+            if keys[pygame.K_k]:
+                person.health-=1     
             if keys[pygame.K_ESCAPE] and uichange!=True:
                 ui="esc"
             elif keys[pygame.K_e]:
@@ -530,11 +583,15 @@ while run:
                 if keys[pygame.key.key_code(f"{i}")]:
                     inhand=person.inventory[keydetection.index(i)][0]
                     hand=[keydetection.index(i),0]
+            
+            if person.health==0:
+                pass
             person.movement()
 
             person.interact()
             
             showworld()
+            worldUI()
             if uichange:
                 temp-=1
                 if temp<=0:
@@ -569,8 +626,24 @@ while run:
                         if 215+j*90<y<215+(j+1)*90-10:
                             gridposx=i
                             gridposy=j
-                            person.swap(keys,gridposx,gridposy)
+                            person.swap(keys,gridposx,gridposy) 
                             temp=10
+            
+            for i in craftdict:
+                if craftgrid==craftdict[i]:
+                    print("yay")
+                    if keys[pygame.K_SPACE]:
+                        breaks=False
+                        for j in range(0,3):
+                            for q in range(0,12):
+                                if person.inventory[q][j]==0:
+                                    person.inventory[q][j]=i
+                                    craftgrid=[[0 for i in range (3)] for j in range(3)]
+                                    breaks=True
+                                if breaks:
+                                    break
+                            if breaks:
+                                break
             if temp!=0:
                 temp-=1
                             
