@@ -46,46 +46,53 @@ itemdict={
     "axe":  {"health":100,
             "class":"axe",
             "toughness":1,
-            "sprite":pygame.image.load(os.path.join('sprites', 'axe.png')),
+            "sprite":pygame.image.load(os.path.join('sprites', 'Axe.png')),
             "placeable":False,
             "edible":False,
             },
     "pickaxe":{"health":100,
             "class":"pickaxe",
             "toughness":1,
-            "sprite":pygame.image.load(os.path.join('sprites', 'pickaxe.png')),
+            "sprite":pygame.image.load(os.path.join('sprites', 'Pickaxe.png')),
             "placeable":False,
             "edible":False,
             },
     "stone":{"health":0,
             "class":"none",
             "toughness":1,
-            "sprite":pygame.image.load(os.path.join('sprites', 'stone.png')),
+            "sprite":pygame.image.load(os.path.join('sprites', 'Stone.png')),
             "placeable":True,
             "edible":False,
             },
     "log":{"health":0,
             "class":"none",
             "toughness":0,
-            "sprite":pygame.image.load(os.path.join('sprites', 'log.png')),
+            "sprite":pygame.image.load(os.path.join('sprites', 'Log.png')),
             "placeable":True,
             "edible":False,
             },
     "sapling":{"health":0,
             "class":"none",
             "toughness":0,
-            "sprite":pygame.image.load(os.path.join('sprites', 'sapling.png')),
+            "sprite":pygame.image.load(os.path.join('sprites', 'Sapling.png')),
             "placeable":True,
             "edible":False,
             },
     "food":{"health":0,
             "class":"none",
             "toughness":1,
-            "sprite":pygame.image.load(os.path.join('sprites', 'stone.png')),
+            "sprite":pygame.image.load(os.path.join('sprites', 'Stone.png')),
             "placeable":False,
             "edible":True,
             "attribute":1,
-            }
+            },
+    "stick":{"health":0,
+            "class":"none",
+            "toughness":0,
+            "sprite":pygame.image.load(os.path.join('sprites', 'Stick.png')),
+            "placeable":False,
+            "edible":False,
+            },
 }
 
 craftdict={
@@ -289,7 +296,7 @@ class Player:
         if currentobstaclelocation!=(-1,-1):
             if pygame.mouse.get_pressed()[0] and toolcheck(obsgrid[currentobstaclelocation[0]][currentobstaclelocation[1]]):
                 gridhealth[currentobstaclelocation[0]][currentobstaclelocation[1]]-=1
-                person.hunger-=1
+                person.hunger-=10
                 if gridhealth[currentobstaclelocation[0]][currentobstaclelocation[1]]<=0:
                     gridhealth[currentobstaclelocation[0]][currentobstaclelocation[1]]=0
                     drops(currentobstaclelocation, obsgrid, obsdict,dropgrid)
@@ -628,10 +635,11 @@ while run:
                             gridposy=j
                             person.swap(keys,gridposx,gridposy) 
                             temp=10
-            
+            pygame.draw.rect(screen,(150,150,150), pygame.Rect(1300,300,90,90))
+            pygame.draw.rect(screen,(100,100,100), pygame.Rect(1305,305,80,80))
             for i in craftdict:
                 if craftgrid==craftdict[i]:
-                    print("yay")
+                    screen.blit(pygame.transform.scale((itemdict[i])["sprite"],(80,80)),(1305,305,80,80))
                     if keys[pygame.K_SPACE]:
                         breaks=False
                         for j in range(0,3):
