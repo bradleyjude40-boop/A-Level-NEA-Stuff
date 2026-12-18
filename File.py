@@ -1,4 +1,4 @@
-import random, math, sys, pygame, pygame.freetype, os, tkinter
+import random, math, sys, pygame, pygame.freetype, os
 
 width=1920
 height=1080
@@ -62,6 +62,7 @@ itemdict={
             "toughness":1,
             "sprite":pygame.image.load(os.path.join('sprites', 'Stone.png')),
             "placeable":True,
+            "type":"block",
             "edible":False,
             },
     "log":{"health":0,
@@ -69,13 +70,15 @@ itemdict={
             "toughness":0,
             "sprite":pygame.image.load(os.path.join('sprites', 'Log.png')),
             "placeable":True,
+            "type":"block",
             "edible":False,
             },
     "sapling":{"health":0,
             "class":"none",
             "toughness":0,
-            "sprite":pygame.image.load(os.path.join('sprites', 'Sapling.png')),
+            "sprite":pygame.image.load(os.path.join('sprites', 'Sapling0.png')),
             "placeable":True,
+            "type":"crop",
             "edible":False,
             },
     "food":{"health":0,
@@ -96,9 +99,23 @@ itemdict={
 }
 
 craftdict={
-    "axe":[['stone',0,0],['stone',0,0],['stone',0,0]]
+    "axe":[['stone','stone',0],['stone','stick','stick'],[0,0,0]],
+    "pickaxe":[['stone',0,0],['stone','stick','stick'],['stone',0,0]],
+    "stick":[[0,0,0],[0,'log','log'],[0,0,0]]
 }
 
+cropdict={
+    "sapling0": {"lifespan":1000,
+                "stage":0,
+                "sprite":pygame.image.load(os.path.join('sprites', 'Sapling0.png')),
+                "nextstage":"sapling1"
+                },
+    "sapling1": {"lifespan":1000,
+                "stage":1,
+                "sprite":pygame.image.load(os.path.join('sprites', 'Sapling1.png')),
+                "nextstage":"grown"
+                }
+}
 
 def heights(ran, stdheight):
     x1=random.randint(-ran,ran)
@@ -269,8 +286,8 @@ class Player:
                 if dropgrid[(checkposx)][(checkposy)]!=0:
                     for j in range(0,3):   
                         for i in range(0,12):
-                            if self.inventory[i][j] == 0:
-                                self.inventory[i][j]=dropgrid[checkposx][checkposy]
+                            if self.inventory[j][i] == 0:
+                                self.inventory[j][i]=dropgrid[checkposx][checkposy]
                                 dropgrid[checkposx][checkposy]=0
                                 picked=True
                             if picked==True:    
@@ -320,13 +337,13 @@ class Player:
             if keys[pygame.key.key_code(f"{i}")]:
                 pos=keydetection.index(i)
         
-                placeholder=self.inventory[pos][0]
-                self.inventory[pos][0]=craftgrid[gridposx][gridposy]
+                placeholder=self.inventory[0][pos]
+                self.inventory[0][pos]=craftgrid[gridposx][gridposy]
                 craftgrid[gridposx][gridposy]=placeholder
     
     def place(place):
         if itemdict[inhand]["placeable"]==True:
-            Grow.plant(obsgrid)
+            croplist.append(Grow())
 
 class Button(pygame.sprite.Sprite):
     
@@ -348,7 +365,7 @@ class Button(pygame.sprite.Sprite):
 
 class Grow:
 
-    def __init__(self,lifespan,space,stage,condition,crop,posx,posy,left):
+    def __init__(self,lifespan,space,stage,condition,crop,posx,posy):
         self.lifespan=lifespan
         self.space=space
         self.stage=stage
@@ -356,7 +373,6 @@ class Grow:
         self.crop=crop
         self.posx=posx
         self.posy=posy
-        self.left=left
 
     def plant(self,obsgrid):
         adjacent=False
@@ -370,7 +386,13 @@ class Grow:
     
     def growing(self):
         for i in croplist:
-            croplist["left"]-=1
+            croplist[i][1]-=1
+            if croplist[i][1]==0:
+                Grow.stageup(i)
+    
+    def stageup(self,i):
+        nexstage=cropdict[i]["nextstage"]
+        croplist[i][0]=Grow()
 
 
 
@@ -510,12 +532,12 @@ def loadgrid():
 
 def worldUI():
     for i in range(0,12):
-        if hand[0]!=i or hand[1]!=0:    
+        if hand[0]!=0 or hand[1]!=i:    
             pygame.draw.rect(screen,(150,150,150), pygame.Rect(420+i*90,10,90,90))
         else:
             pygame.draw.rect(screen,(200,200,200), pygame.Rect(420+i*90,10,90,90))
-        if person.inventory[i][0]in itemdict:
-            screen.blit(pygame.transform.scale((itemdict[person.inventory[i][0]]["sprite"]),(80,80)),(425+i*90,15,80,80))
+        if person.inventory[0][i]in itemdict:
+            screen.blit(pygame.transform.scale((itemdict[person.inventory[0][i]]["sprite"]),(80,80)),(425+i*90,15,80,80))
     
     pygame.draw.rect(screen,(100,100,100),pygame.Rect(8,10,34,204))
     pygame.draw.rect(screen,(100+person.health,0,0),pygame.Rect(10,12,30,person.health*2))
@@ -561,11 +583,11 @@ while run:
                 obsgrid = [["null" for i in range(h+1)] for j in range(w+1)]
                 gridhealth=[[0 for i in range(h+1)] for j in range(w+1)]
                 grid = gen(h,w,ran,stdheight, grid)
-                person=Player(1, location[0],location[1],"right",[[0 for i in range (3)] for j in range(12)], 100, 10000)
+                person=Player(1, location[0],location[1],"right",[[0 for i in range (12)] for j in range(3)], 100, 10000)
                 
                 person.inventory[0][0]="axe"
-                person.inventory[1][0]="pickaxe"
-                person.inventory[11][0]="food"
+                person.inventory[0][1]="pickaxe"
+                person.inventory[0][11]="food"
                 inhand=person.inventory[0][0]
             elif pygame.mouse.get_pressed()[0] and 910<x<1010 and 585<y<635:
                 pygame.draw.rect(screen,(0,0,0),pygame.Rect(0,0,width,height))
@@ -586,11 +608,18 @@ while run:
                 ui="esc"
             elif keys[pygame.K_e]:
                 ui="inv"
+            if keys[pygame.K_TAB] and temp==0:
+                invsave=person.inventory[0]
+                person.inventory[0]=person.inventory[1]
+                person.inventory[1]=person.inventory[2]
+                person.inventory[2]=invsave
+                temp=10
             for i in keydetection:
                 if keys[pygame.key.key_code(f"{i}")]:
-                    inhand=person.inventory[keydetection.index(i)][0]
-                    hand=[keydetection.index(i),0]
-            
+                    inhand=person.inventory[0][keydetection.index(i)]
+                    hand=[0,keydetection.index(i)]
+            if pygame.mouse.get_pressed()[0] and itemdict[inhand]["placeable"]:
+                if itemdict[inhand]["type"]=="crop"
             if person.health==0:
                 pass
             person.movement()
@@ -599,29 +628,29 @@ while run:
             
             showworld()
             worldUI()
-            if uichange:
+            if temp>0:
                 temp-=1
-                if temp<=0:
+                if temp==0:
                     uichange=False
 
         case "inv":
             keys = pygame.key.get_pressed()
             (x,y)=pygame.mouse.get_pos()
-            for i in range(0,12):
-                for j in range(0,3):
+            for j in range(0,12):
+                for i in range(0,3):
                     if hand[0]!=i or hand[1]!=j:    
-                        pygame.draw.rect(screen,(150,150,150), pygame.Rect(420+i*90,480+j*90,90,90))
+                        pygame.draw.rect(screen,(150,150,150), pygame.Rect(420+j*90,480+i*90,90,90))
                     else:
-                        pygame.draw.rect(screen,(200,200,200), pygame.Rect(420+i*90,480+j*90,90,90))
+                        pygame.draw.rect(screen,(200,200,200), pygame.Rect(420+j*90,480+i*90,90,90))
                     if person.inventory[i][j]=="null":
-                        pygame.draw.rect(screen,(00,00,00), pygame.Rect(425+i*90,485+j*90,80,80))
+                        pygame.draw.rect(screen,(00,00,00), pygame.Rect(425+j*90,485+i*90,80,80))
                     else:
-                        if 425+i*90<x<505+i*90 and 485+j*90<y<565+j*90:
-                            pygame.draw.rect(screen,(90,90,90), pygame.Rect(425+i*90,485+j*90,80,80))
+                        if 425+j*90<x<505+j*90 and 485+i*90<y<565+i*90:
+                            pygame.draw.rect(screen,(90,90,90), pygame.Rect(425+j*90,485+i*90,80,80))
                         else:
-                            pygame.draw.rect(screen,(100,100,100), pygame.Rect(425+i*90,485+j*90,80,80))
+                            pygame.draw.rect(screen,(100,100,100), pygame.Rect(425+j*90,485+i*90,80,80))
                     if person.inventory[i][j]in itemdict:
-                        screen.blit(pygame.transform.scale((itemdict[person.inventory[i][j]]["sprite"]),(80,80)),(425+i*90,485+j*90,80,80))
+                        screen.blit(pygame.transform.scale((itemdict[person.inventory[i][j]]["sprite"]),(80,80)),(425+j*90,485+i*90,80,80))
 
             for i in range(0,3):
                 for j in range(0,3):
@@ -644,8 +673,8 @@ while run:
                         breaks=False
                         for j in range(0,3):
                             for q in range(0,12):
-                                if person.inventory[q][j]==0:
-                                    person.inventory[q][j]=i
+                                if person.inventory[j][q]==0:
+                                    person.inventory[j][q]=i
                                     craftgrid=[[0 for i in range (3)] for j in range(3)]
                                     breaks=True
                                 if breaks:
@@ -658,6 +687,13 @@ while run:
             if keys[pygame.K_ESCAPE]:
                 ui="World"
                 uichange=True
+                temp=10
+            
+            if keys[pygame.K_TAB] and temp==0:
+                invsave=person.inventory[0]
+                person.inventory[0]=person.inventory[1]
+                person.inventory[1]=person.inventory[2]
+                person.inventory[2]=invsave
                 temp=10
 
         case "esc":
